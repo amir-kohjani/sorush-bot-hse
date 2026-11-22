@@ -7,13 +7,13 @@ class UserService {
         this.userRepo = new UserRepo(db);
     }
 
-    async createUser(phone, full_name) {
+    async createUser(newUser) {
 
-        if (!phone || !full_name)
+        if (!newUser)
             return null;
         try {
 
-            const user = await this.userRepo.createUser({ phone, full_name })
+            const user = await this.userRepo.createUser(newUser)
             return user;
         } catch (err) {
             logger.error(`[USER] Create User Error : ${err}`)

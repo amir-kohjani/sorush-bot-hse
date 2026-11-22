@@ -61,8 +61,8 @@ class AdminController {
                 return this.handleLessonFile(message, state);
             case 'wait_lesson_name':
                 return this.handleLessonName(message, state);
-            case 'wait_lesson_caption':
-                return this.handleLessonCaption(message, state);
+            case 'wait_lesson_jobCategory':
+                return this.handleLessonJobCategory(message, state);
             case 'wait_question_text':
                 return this.handleQuestionText(message, state);
             case 'wait_question_options':
@@ -73,6 +73,8 @@ class AdminController {
                 return this.handleAlertLesson(message, state);
             case 'wait_phone_user':
                 return this.handleGetPhoneUSer(message, state);
+            case 'wait_lesson_durationTraining':
+                return this.handleLessonDurationTraining(message, state);
             default:
                 await this.adminStates.clearState(chatId);
                 await this.showAdminMenu(chatId);
@@ -135,7 +137,7 @@ class AdminController {
             return true;
         }
 
-        await this.adminStates.setState(chatId, 'wait_lesson_caption', {
+        await this.adminStates.setState(chatId, 'wait_lesson_jobCategory', {
             ...state.data,
             name
         });
@@ -143,27 +145,65 @@ class AdminController {
         await this.sendMessageService.sendMessage(
             chatId,
             `✅ نام درس ثبت شد: «${name}»\n\n` +
-            `حالا توضیحات (caption) درس را ارسال کنید.\n` +
-            `اگر نمی‌خواهید توضیحی اضافه کنید، /skip را بزنید.`
+            `حالا گروه شغلی درس مورد نظر را وارد نمایید.\n` +
+            `دقت مایید دسته بندی شغلی باید یکی از این دو مورد باشد : اجرایی / اداری`
         );
         return true;
     }
 
-    async handleLessonCaption(message, state) {
+    async handleLessonJobCategory(message, state) {
         const chatId = message.chat.id;
         const text = message.text?.trim();
-
-        let caption = text;
-        if (text === '/skip') caption = '';
-
         const { file_id, type, name } = state.data;
+        if (!this.reviewJobCategory(text)) {
+            await this.sendMessageService.sendMessage(chatId, "مقدار دسته بندی شغلی را  صحیح وارد نمایید!", {
+                inline_keyboard: [
+                    [{ text: "📚 آپلود درس جدید", callback_data: "admin_upload_lesson" }]]
+            })
+            return true;
+        }
+        try {
+            await this.adminStates.setState(chatId, 'wait_lesson_durationTraining', {
+                ...state.data,
+                jobCategory: text
+            });
+            await this.sendMessageService.sendMessage(
+                chatId,
+                `✅ دست بندی درس ثبت شد: «${text}»\n\n` +
+                `حالا مدت زمان آموزش  مورد نظر را وارد نمایید.🕒\n` +
+                `دقت مایید مدت زمان برحسب دقیقه می باشد!`
+            );
 
+            return true;
+
+        } catch (err) {
+            console.error(err);
+            await this.sendMessageService.sendMessage(chatId, '❌ خطا در ذخیره درس.');
+            await this.adminStates.clearState(chatId);
+        }
+        return true;
+    }
+    async handleLessonDurationTraining(message, state) {
+        const chatId = message.chat.id;
+        let durationTraining = message.text?.trim();
+        const { file_id, type, name, jobCategory } = state.data;
+        if (durationTraining <= 0) {
+            await this.sendMessageService.sendMessage(chatId, "مقدار مدت زمان آموزشی را  صحیح وارد نمایید!", {
+                inline_keyboard: [
+                    [{ text: "📚 آپلود درس جدید", callback_data: "admin_upload_lesson" }]]
+            })
+            return true;
+        }
+
+        durationTraining = this.toEnglishDigits(durationTraining);
+        console.log("🚀 ~ AdminController ~ handleLessonDurationTraining ~ durationTraining:", durationTraining)
         try {
             const lesson = await this.adminService.createLesson({
                 file_id,
                 type,
                 name,
-                caption,
+                jobCategory,
+                durationTraining,
                 chatId
             });
 
@@ -360,14 +400,16 @@ class AdminController {
         // دریافت اطلاعات درس
         let lesson;
         lesson = await this.lessonService.existLesson(lessonId)
-
+        const jobCategory = lesson.job_category || '';
+        console.log("🚀 ~ AdminController ~ sendAlertToAll ~ jobCategory:", jobCategory)
         if (!lesson) {
             await this.sendMessageService.sendMessage(chatId, '❌ درس یافت نشد.');
             return;
         }
 
         // دریافت همه کاربران
-        const chatIds = await this.adminService.getAllUsersChatIds();
+        const chatIds = await this.adminService.getUsersChatIdsByJobCategory(jobCategory);
+        console.log("🚀 ~ AdminController ~ sendAlertToAll ~ chatIds:", chatIds)
 
         if (chatIds.length === 0) {
             await this.sendMessageService.sendMessage(chatId, '⚠️ هیچ کاربری ثبت‌نام نکرده است.');
@@ -444,17 +486,19 @@ class AdminController {
 
     async addUser(chatId) {
         await this.adminStates.setState(chatId, 'wait_phone_user');
-        await this.sendMessageService.sendMessage(chatId, "شماره تلفن و نام کاربری را به صورت مثال زیر ارسال نمایید :\n\n09.......\nعلی قاسمی")
+        await this.sendMessageService.sendMessage(chatId, "شماره تلفن \n نام کاربر \n دسته بندی شغلی(اجرایی/اداری) \n نوع همکاری (قراردادی/پیمانکاری)\n عنوان شغلی \n را ارسال نمایید ")
     }
 
     async handleGetPhoneUSer(message, state = null) {
         const chatId = message.chat.id;
         const text = message.text?.trim();
-        let phone = null
+        let phone = null;
+
+
         await this.adminStates.clearState(chatId);
-        const options = text.split('\n').map(o => o.trim()).filter(Boolean);
-        if (options.length != 2) {
-            await this.sendMessageService.sendMessage(chatId, "مشکل در ارسال نام کاربری و شماره تلفن.\n\n لطفا دوباره امتحان کنید ", {
+        let options = text.split('\n').map(o => o.trim()).filter(Boolean);
+        if (options.length != 5) {
+            await this.sendMessageService.sendMessage(chatId, "!لطفا دوباره امتحان کنید ", {
                 inline_keyboard: [
                     [{ text: "👷‍♂️ ثبت کاربر جدید", callback_data: "admin_add_user" }]
                 ]
@@ -462,18 +506,47 @@ class AdminController {
             return true;
         }
         phone = this.normalizePhone(options[0]);
+        if (!this.reviewParameters(options[2], options[3])) {
+            await this.sendMessageService.sendMessage(chatId, "مقادیر دسته بندی شغلی و نوع همکاری را  صحیح وارد نمایید!", {
+                inline_keyboard: [
+                    [{ text: "👷‍♂️ ثبت کاربر جدید", callback_data: "admin_add_user" }]
+                ]
+            })
+            return true;
+        }
+        options[0] = phone
         const existUser = await this.userService.getUserByPhone(phone)
         if (existUser) {
             await this.sendMessageService.sendMessage(chatId, "این شماره تلفن قبلا برای کاربر زیر تعریف شده است :\n" + existUser.full_name)
             return true;
         }
-        const newUser = await this.userService.createUser(options[0], options[1]);
+        const newUser = await this.userService.createUser(options);
         if (!newUser) {
             await this.sendMessageService.sendMessage(chatId, "ایجاد کاربر به مشکل برخورد\n\nبا ادمین تماس بگیرید")
             return true;
         }
         await this.sendMessageService.sendMessage(chatId, `کاربری جدید با مشخصات زیر ایجاد گردید :\n\n
-            نام کاربر : ${options[1]}\nشماره تلفن کاربر : ${options[0]}`)
+            نام کاربر : ${options[1]}\nشماره تلفن کاربر : ${options[0]} \n گروه شغلی:${options[2]}\nنوع همکاری:${options[3]}\nعنوان شغلی:${options[4]}`)
+        return true;
+    }
+
+    reviewJobCategory(jobCategory) {
+        if (!jobCategory) return false;
+
+        const validJobCategories = ["اجرایی", "اداری"];
+        if (!validJobCategories.includes(jobCategory)) return false;
+
+        return true;
+    }
+    reviewParameters(jobCategory, cooperation) {
+        if (!jobCategory || !cooperation) return false;
+
+        const validJobCategories = ["اجرایی", "اداری"];
+        const validCooperations = ["قراردادی", "پیمانکار"];
+
+        if (!validJobCategories.includes(jobCategory)) return false;
+        if (!validCooperations.includes(cooperation)) return false;
+
         return true;
     }
 
@@ -481,8 +554,7 @@ class AdminController {
         if (!phone) return '';
 
         // حذف کاراکترهای غیرعددی (به جز +)
-        let cleaned = phone.replace(/[^\d+]/g, '');
-
+        let cleaned = this.toEnglishDigits(phone).replace(/[^\d+]/g, '');
         // حذف + از ابتدا
         if (cleaned.startsWith('+')) {
             cleaned = cleaned.substring(1);
@@ -500,6 +572,15 @@ class AdminController {
 
         return cleaned;
     }
+
+    toEnglishDigits(str) {
+        return str
+            .replace(/[۰-۹]/g, d => String.fromCharCode(d.charCodeAt(0) - 0x06F0 + 48))
+            .replace(/[٠-٩]/g, d => String.fromCharCode(d.charCodeAt(0) - 0x0660 + 48));
+    }
 }
 
 module.exports = AdminController;
+
+
+

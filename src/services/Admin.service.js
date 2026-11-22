@@ -28,9 +28,9 @@ class AdminService {
     // -------------------------
     // ذخیره درس جدید
     // -------------------------
-    async createLesson({ file_id, type, name, caption, chatId }) {
+    async createLesson({ file_id, type, name, jobCategory,durationTraining, chatId, }) {
         try {
-            const result = await this.lessonRepo.createLesson(file_id, type, name, caption, chatId)
+            const result = await this.lessonRepo.createLesson(file_id, type, name, jobCategory,durationTraining, chatId)
             return result;
         } catch (err) {
             logger.error(`[Admin] Create Lesson Error : ${err}`)
@@ -67,6 +67,14 @@ class AdminService {
     async getAllUsersChatIds() {
         try {
             const result = await this.userRepo.getAllUsersChatIds();
+            return result
+        } catch (e) {
+            logger.error(`[Admin] Get All ChateIds Error : ${e}`)
+        }
+    }
+    async getUsersChatIdsByJobCategory(job_category) {
+        try {
+            const result = await this.userRepo.getUsersChatIdsByJobCategory(job_category);
             return result
         } catch (e) {
             logger.error(`[Admin] Get All ChateIds Error : ${e}`)

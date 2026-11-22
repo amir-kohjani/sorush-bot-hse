@@ -24,11 +24,11 @@ class LessonRepository {
         const result = await this.db.read(sql, values)
         return result.rows[0]
     }
-    async createLesson(file_id, type, name, caption, chat_id) {
-        const sql = `INSERT INTO lessons (file_id, type, name, caption,chat_id)
-                 VALUES ($1, $2, $3, $4,$5)
+    async createLesson(file_id, type, name, jobCategory, durationTraining, chat_id) {
+        const sql = `INSERT INTO lessons (file_id, type, name, job_category,duration_training,chat_id)
+                 VALUES ($1, $2, $3, $4,$5,$6)
                  RETURNING *`;
-        const values = [file_id, type, name, caption, chat_id];
+        const values = [file_id, type, name, jobCategory, durationTraining, chat_id];
         const result = await this.db.write(sql, values)
 
         return result.rows[0]

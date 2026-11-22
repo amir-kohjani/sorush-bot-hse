@@ -36,6 +36,7 @@ class Bot {
                     timeout: 30
                 });
 
+                console.log("🚀 ~ Bot ~ startBotPolling ~ result:", result)
                 if (!result.ok) {
                     logger.error(result);
 

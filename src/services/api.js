@@ -1,6 +1,6 @@
 const config = require("../../utils/config");
 const logger = require("../../utils/logger");
-const API = `https://api.splus.ir/bot${config.HSEBotToken}`;
+const API = `https://api.splus.ir/bot${config.TestBotToken}`;
 
 class ApiHandler {
     constructor() {
@@ -8,7 +8,6 @@ class ApiHandler {
     }
     async api(method, body = null) {
         try{
-
             const response = await fetch(`${this.API}/${method}`, {
                 method: body ? "POST" : "GET",
                 headers: { "Content-Type": "application/json" },
