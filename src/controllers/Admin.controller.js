@@ -4,6 +4,7 @@ const LessonService = require('../services/Lesson.service');
 const AdminStates = require('../states/AdminState');
 const UserService = require('../services/User.service')
 const SendMessageService = require('../services/SendMessage.service');
+const ExportService = require('../services/Export.service');
 class AdminController {
     constructor(db) {
         this.db = db;
@@ -12,6 +13,7 @@ class AdminController {
         this.adminStates = new AdminStates(db);
         this.userService = new UserService(db);
         this.sendMessageService = new SendMessageService(db);
+        this.exportService = new ExportService(db);
     }
 
 
@@ -30,6 +32,7 @@ class AdminController {
                     [{ text: "❓ افزودن سؤال", callback_data: "admin_add_question" }],
                     [{ text: "📢 ارسال هشدار آزمون", callback_data: "admin_send_alert" }],
                     [{ text: "📊 آمار ربات", callback_data: "admin_stats" }],
+                    [{ text: "📥 خروجی Excel", callback_data: "admin_export_excel" }],
                     [{ text: "👷‍♂️ ثبت کاربر جدید", callback_data: "admin_add_user" }]
                 ]
             }
@@ -482,6 +485,49 @@ class AdminController {
                 ]
             }
         );
+    }
+
+    // ============================================
+    // 📥 خروجی Excel
+    // ============================================
+
+    async exportExcel(chatId) {
+        const backKeyboard = {
+            inline_keyboard: [[{ text: "🔙 بازگشت به منو", callback_data: "admin_menu" }]]
+        };
+
+        await this.sendMessageService.sendMessage(chatId, '⏳ در حال تهیه فایل Excel ...');
+
+        const report = await this.exportService.buildScoresReport();
+        if (!report) {
+            await this.sendMessageService.sendMessage(chatId, '❌ خطا در تهیه فایل خروجی.', backKeyboard);
+            return;
+        }
+
+        if (report.count === 0) {
+            await this.sendMessageService.sendMessage(
+                chatId,
+                '⚠️ هنوز هیچ کاربری درسی را نگذرانده است؛ داده‌ای برای خروجی وجود ندارد.',
+                backKeyboard
+            );
+            return;
+        }
+
+        const res = await this.sendMessageService.sendDocumentBuffer(
+            chatId,
+            report.buffer,
+            report.filename,
+            `📊 گزارش آموزش HSE\n📅 ${report.date} - ${report.time}\n🧾 تعداد ردیف: ${report.count}`,
+            report.mime
+        );
+
+        if (!res?.ok) {
+            console.error('exportExcel sendDocument failed:', res);
+            await this.sendMessageService.sendMessage(chatId, '❌ ارسال فایل با خطا مواجه شد.', backKeyboard);
+            return;
+        }
+
+        await this.sendMessageService.sendMessage(chatId, '✅ فایل ارسال شد.', backKeyboard);
     }
 
     async addUser(chatId) {

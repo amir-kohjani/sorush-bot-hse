@@ -39,7 +39,7 @@ module.exports = {
     // تنظیمات API
     HSEBot: {
         host: process.env.API_HOST || "0.0.0.0",
-        port: parseInt(process.env.API_PORT || "3004"),
+        port: parseInt(process.env.API_PORT || "3000"),
         bodyLimit: parseInt(process.env.API_BODY_LIMIT || "1048576"), // 1MB
         requestTimeout: parseInt(process.env.API_REQUEST_TIMEOUT || "30000"), // 30s
     },

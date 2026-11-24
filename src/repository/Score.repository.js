@@ -91,6 +91,33 @@ class ScoreRepository {
     }
 
     // -------------------------
+    // گزارش کامل دروس گذرانده‌شده (برای خروجی Excel)
+    // هر ردیف = یک درس گذرانده‌شده توسط یک کاربر
+    // -------------------------
+    async getScoresReport() {
+        // LATERAL + LIMIT 1: چون users.username یکتا نیست، از تکراری شدن ردیف‌ها جلوگیری می‌کند
+        const sql = `
+            SELECT
+                COALESCE(u.full_name, u.first_name, s.username) AS full_name,
+                l.name                                          AS lesson_name,
+                s.score                                         AS score,
+                l.duration_training                             AS duration_training
+            FROM scores s
+            JOIN lessons l ON l.id = s.lesson_id
+            LEFT JOIN LATERAL (
+                SELECT full_name, first_name
+                FROM users
+                WHERE username = s.username
+                ORDER BY id
+                LIMIT 1
+            ) u ON TRUE
+            ORDER BY full_name, s.created_at, s.id
+        `;
+        const result = await this.db.read(sql);
+        return result.rows;
+    }
+
+    // -------------------------
     // همه امتیازات (برای گزارش‌گیری)
     // -------------------------
     async getAllScores() {

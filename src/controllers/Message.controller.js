@@ -285,6 +285,12 @@ class MessageController {
                 await this.adminController.showStats(chatId);
                 return;
             }
+            // خروجی Excel
+            if (data === 'admin_export_excel') {
+                await this.sendMessageService.notifCallbackQuery(callbackQuery.id, 'در حال تهیه فایل...');
+                await this.adminController.exportExcel(chatId);
+                return;
+            }
             // ثبت کاربر
             if (data === 'admin_add_user') {
                 await this.sendMessageService.notifCallbackQuery(callbackQuery.id);

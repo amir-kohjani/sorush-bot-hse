@@ -49,6 +49,15 @@ class SendMessageService {
 
         return this.apiHanlder.api(method, body);
     };
+    // ارسال فایل ساخته‌شده در حافظه (بدون ذخیره روی دیسک)
+    async sendDocumentBuffer(chatId, buffer, filename, caption = "", mime) {
+        return this.apiHanlder.upload(
+            "sendDocument",
+            { chat_id: chatId, caption },
+            { field: "document", buffer, filename, mime }
+        );
+    }
+
     async notifCallbackQuery(callbackQueryId, text = "") {
         return this.apiHanlder.api("answerCallbackQuery", {
             callback_query_id: callbackQueryId,
