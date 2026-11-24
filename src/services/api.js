@@ -1,6 +1,6 @@
 const config = require("../../utils/config");
 const logger = require("../../utils/logger");
-const API = `https://api.splus.ir/bot${config.TestBotToken}`;
+const API = `https://api.splus.ir/bot${config.HSEBotToken}`;
 
 class ApiHandler {
     constructor() {
