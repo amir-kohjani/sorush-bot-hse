@@ -90,16 +90,13 @@ class MessageController {
         // -------------------------
         // /start
         // -------------------------
-        if (text === "/start" && this.user) {
-            await this.sendMessageService.sendMessage(
+        if ((text === "/start" || text === "/lessons") && this.user) {
+            await this.LessonService.sendDefaultLessonsMenu(
                 chatId,
+                username,
                 `سلام ${first_name} 👋\n\n` +
-                `به ربات آموزش HSE خوش اومدی!`,
-                {
-                    inline_keyboard: [
-                        [{ text: "📕 شروع آموزش روزانه", callback_data: "start_lesson" }]
-                    ]
-                }
+                `به ربات آموزش HSE خوش اومدی!\n` +
+                `یکی از دروس زیر را انتخاب کنید 👇`
             );
             return;
         }
@@ -159,11 +156,12 @@ class MessageController {
             await this.sendMessageService.sendMessage(
                 chatId,
                 `✅ ثبت‌نام شما با موفقیت انجام شد!\n\n` +
-                `خوش آمدید ${updatedUser.full_name} عزیز 🌹` + "\n\n منتظر ارسال دروس روزانه باشید!",
+                `خوش آمدید ${updatedUser.full_name} عزیز 🌹` + "\n\n در صورت انتشار درس جدید برای شما اطلاع‌رسانی می‌شود.",
                 {
                     remove_keyboard: true
                 }
             );
+            await this.LessonService.sendDefaultLessonsMenu(chatId, username);
 
             // // نمایش منوی اصلی
             // await this.sendMessageService.sendMessage(
@@ -181,6 +179,7 @@ class MessageController {
                     remove_keyboard: true
                 }
             );
+            await this.LessonService.sendDefaultLessonsMenu(chatId, username);
         }
 
         this.user = await this.userService.getUserByPhone(normalizedPhone);
@@ -291,6 +290,24 @@ class MessageController {
                 await this.adminController.exportExcel(chatId);
                 return;
             }
+            // مدیریت دروس پیش‌فرض
+            if (data === 'admin_default_lessons') {
+                await this.sendMessageService.notifCallbackQuery(callbackQuery.id);
+                await this.adminController.showDefaultLessons(chatId);
+                return;
+            }
+            if (data.startsWith('admin_default_lesson:')) {
+                const lessonId = parseInt(data.split(':')[1], 10);
+                await this.sendMessageService.notifCallbackQuery(callbackQuery.id);
+                await this.adminController.showDefaultLessonActions(chatId, lessonId);
+                return;
+            }
+            if (data.startsWith('admin_default_file:')) {
+                const lessonId = parseInt(data.split(':')[1], 10);
+                await this.sendMessageService.notifCallbackQuery(callbackQuery.id);
+                await this.adminController.startSetDefaultLessonFile(chatId, lessonId);
+                return;
+            }
             // ثبت کاربر
             if (data === 'admin_add_user') {
                 await this.sendMessageService.notifCallbackQuery(callbackQuery.id);
@@ -300,6 +317,31 @@ class MessageController {
         }
 
 
+
+        // دروس پیش‌فرض (فقط کاربران ثبت‌نام‌شده)
+        if (data === "default_lessons_menu" || data.startsWith("default_lesson:")) {
+            const registered = await this.userService.getUserByUsername(username);
+            if (!registered) {
+                await this.sendMessageService.notifCallbackQuery(
+                    callbackQueryId,
+                    "ابتدا باید ثبت‌نام کنید. /start را بزنید."
+                );
+                return;
+            }
+            await this.sendMessageService.notifCallbackQuery(callbackQueryId);
+            if (data === "default_lessons_menu") {
+                await this.LessonService.sendDefaultLessonsMenu(chatId, username);
+                return;
+            }
+            const lessonId = parseInt(data.split(':')[1], 10);
+            const opened = Number.isInteger(lessonId)
+                ? await this.LessonService.openDefaultLesson(chatId, lessonId)
+                : false;
+            if (!opened) {
+                await this.sendMessageService.sendMessage(chatId, "❌ درس مورد نظر یافت نشد.");
+            }
+            return;
+        }
 
         // دکمه شروع آزمون
         if (data.startsWith("start_quiz")) {
@@ -318,7 +360,9 @@ class MessageController {
         // دکمه شروع درس روزانه
         if (data.startsWith("start_lesson")) {
             const lessonId = parseInt(data.split(':')[1], 10);
-            const lessonFile = await this.LessonService.getLesson(lessonId);
+            const lessonFile = Number.isInteger(lessonId)
+                ? await this.LessonService.getLesson(lessonId)
+                : null;
             if (!lessonFile) {
                 await this.sendMessageService.notifCallbackQuery(
                     callbackQueryId,

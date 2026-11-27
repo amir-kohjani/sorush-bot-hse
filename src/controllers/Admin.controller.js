@@ -30,6 +30,7 @@ class AdminController {
                 inline_keyboard: [
                     [{ text: "📚 آپلود درس جدید", callback_data: "admin_upload_lesson" }],
                     [{ text: "❓ افزودن سؤال", callback_data: "admin_add_question" }],
+                    [{ text: "📌 دروس پیش‌فرض", callback_data: "admin_default_lessons" }],
                     [{ text: "📢 ارسال هشدار آزمون", callback_data: "admin_send_alert" }],
                     [{ text: "📊 آمار ربات", callback_data: "admin_stats" }],
                     [{ text: "📥 خروجی Excel", callback_data: "admin_export_excel" }],
@@ -78,6 +79,8 @@ class AdminController {
                 return this.handleGetPhoneUSer(message, state);
             case 'wait_lesson_durationTraining':
                 return this.handleLessonDurationTraining(message, state);
+            case 'wait_default_file':
+                return this.handleDefaultLessonFile(message, state);
             default:
                 await this.adminStates.clearState(chatId);
                 await this.showAdminMenu(chatId);
@@ -230,6 +233,102 @@ class AdminController {
             await this.sendMessageService.sendMessage(chatId, '❌ خطا در ذخیره درس.');
             await this.adminStates.clearState(chatId);
         }
+        return true;
+    }
+
+    // ============================================
+    // 📌 دروس پیش‌فرض (نمایش‌داده‌شده به همه کاربران)
+    // ============================================
+
+    async showDefaultLessons(chatId) {
+        const lessons = await this.lessonService.getDefaultLessons();
+        if (lessons.length === 0) {
+            await this.sendMessageService.sendMessage(
+                chatId,
+                '⚠️ درس پیش‌فرضی یافت نشد. فایل migrations/001_default_lessons.sql را اجرا کنید.'
+            );
+            return;
+        }
+        await this.sendMessageService.sendMessage(chatId, '📌 یک درس پیش‌فرض را انتخاب کنید:', {
+            inline_keyboard: lessons.map(l => [
+                { text: l.name, callback_data: `admin_default_lesson:${l.id}` }
+            ]).concat([[{ text: "🔙 بازگشت", callback_data: "admin_menu" }]])
+        });
+    }
+
+    async showDefaultLessonActions(chatId, lessonId) {
+        const lesson = await this.lessonService.existLesson(lessonId);
+        if (!lesson || !lesson.is_default) {
+            await this.sendMessageService.sendMessage(chatId, '❌ درس پیش‌فرض یافت نشد.');
+            return;
+        }
+        await this.sendMessageService.sendMessage(
+            chatId,
+            `📌 ${lesson.name}\n` +
+            `فایل آموزشی: ${lesson.file_id ? '✅ ثبت شده' : '❌ ثبت نشده'}`,
+            {
+                inline_keyboard: [
+                    [{ text: "📎 آپلود/تغییر فایل آموزشی", callback_data: `admin_default_file:${lesson.id}` }],
+                    [{ text: "❓ افزودن سؤال", callback_data: `admin_add_question:${lesson.id}` }],
+                    [{ text: "🔙 بازگشت", callback_data: "admin_default_lessons" }]
+                ]
+            }
+        );
+    }
+
+    async startSetDefaultLessonFile(chatId, lessonId) {
+        const lesson = await this.lessonService.existLesson(lessonId);
+        if (!lesson || !lesson.is_default) {
+            await this.sendMessageService.sendMessage(chatId, '❌ درس پیش‌فرض یافت نشد.');
+            return;
+        }
+        await this.adminStates.setState(chatId, 'wait_default_file', { lessonId: lesson.id });
+        await this.sendMessageService.sendMessage(
+            chatId,
+            `📎 فایل درس «${lesson.name}» را ارسال کنید (عکس، ویدیو یا PDF).\n` +
+            `اگر برای فایل کپشن بنویسید، به عنوان توضیح درس ذخیره می‌شود.\n` +
+            `برای انصراف /cancel را بزنید.`
+        );
+    }
+
+    async handleDefaultLessonFile(message, state) {
+        const chatId = message.chat.id;
+        let file_id, type;
+        if (message.photo) {
+            file_id = message.photo[message.photo.length - 1].file_id;
+            type = 'photo';
+        } else if (message.video) {
+            file_id = message.video.file_id;
+            type = 'video';
+        } else if (message.document) {
+            file_id = message.document.file_id;
+            type = 'document';
+        } else {
+            await this.sendMessageService.sendMessage(
+                chatId,
+                `⚠️ لطفاً یک فایل (عکس، ویدیو یا PDF) ارسال کنید.\nبرای انصراف /cancel را بزنید.`
+            );
+            return true;
+        }
+
+        const lesson = await this.lessonService.setDefaultLessonFile(
+            state.data.lessonId, file_id, type, message.caption?.trim() || null
+        );
+        await this.adminStates.clearState(chatId);
+        if (!lesson) {
+            await this.sendMessageService.sendMessage(chatId, '❌ ذخیره فایل انجام نشد.');
+            return true;
+        }
+        await this.sendMessageService.sendMessage(
+            chatId,
+            `✅ فایل درس «${lesson.name}» ذخیره شد.`,
+            {
+                inline_keyboard: [
+                    [{ text: "❓ افزودن سؤال", callback_data: `admin_add_question:${lesson.id}` }],
+                    [{ text: "📌 دروس پیش‌فرض", callback_data: "admin_default_lessons" }]
+                ]
+            }
+        );
         return true;
     }
 
@@ -627,6 +726,3 @@ class AdminController {
 }
 
 module.exports = AdminController;
-
-
-

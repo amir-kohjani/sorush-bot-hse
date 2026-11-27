@@ -125,7 +125,9 @@ class Quiz {
 
         // 🔥 کیبورد خالی برای حذف کامل دکمه‌ها
         const emptyKeyboard = {
-            inline_keyboard: []   // هیچ دکمه‌ای ندارد
+            inline_keyboard: [
+                [{ text: "📚 بازگشت به دروس", callback_data: "default_lessons_menu" }]
+            ]
         };
 
         // پاک کردن وضعیت کاربر

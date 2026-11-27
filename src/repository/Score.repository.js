@@ -59,6 +59,20 @@ class ScoreRepository {
     }
 
     // -------------------------
+    // درس‌هایی که کاربر آزمونشان را داده (برای نمایش ✅ در منو)
+    // -------------------------
+    async getUserScoresMap(username) {
+        if (!username) return {};
+        const result = await this.db.read(
+            'SELECT lesson_id, score FROM scores WHERE username = $1',
+            [username]
+        );
+        const map = {};
+        for (const r of result.rows) map[r.lesson_id] = Number(r.score);
+        return map;
+    }
+
+    // -------------------------
     // امتیاز یک درس خاص برای یک کاربر
     // -------------------------
     async getScoreByLesson(username, lessonId) {
